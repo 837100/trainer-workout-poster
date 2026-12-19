@@ -554,26 +554,25 @@
         ctx.fillText(text, x, baseline);
       }
 
+      function drawHorizontalRule(y, aboveBoundary = false) {
+        const thickness = 3;
+        const top = aboveBoundary ? Math.round(y) - thickness : Math.round(y - thickness / 2);
+        ctx.fillStyle = COLORS.rule;
+        ctx.fillRect(PAGE.margin, top, PAGE.width - PAGE.margin * 2, thickness);
+      }
+
       function drawPoster(data, layout) {
         ctx.clearRect(0, 0, PAGE.width, PAGE.height);
         ctx.fillStyle = COLORS.white;
         ctx.fillRect(0, 0, PAGE.width, PAGE.height);
 
         drawTextLine(data.title, PAGE.margin, 140, 88, 800, COLORS.ink);
-        ctx.strokeStyle = COLORS.rule;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(PAGE.margin, 182);
-        ctx.lineTo(PAGE.width - PAGE.margin, 182);
-        ctx.stroke();
+        drawHorizontalRule(182);
 
         layout.layouts.forEach((item, index) => {
           const rowTop = PAGE.rowsTop + index * item.rowHeight;
           const rowBottom = rowTop + item.rowHeight;
-          ctx.beginPath();
-          ctx.moveTo(PAGE.margin, rowBottom);
-          ctx.lineTo(PAGE.width - PAGE.margin, rowBottom);
-          ctx.stroke();
+          if (index < layout.layouts.length - 1) drawHorizontalRule(rowBottom);
           if (item.contentHeight > item.rowHeight - 36) {
             drawTextLine("내용이 행 높이를 초과합니다 — 문구를 줄이세요", 555, rowTop + item.rowHeight / 2, 27, 700, COLORS.warning);
             return;
@@ -604,6 +603,7 @@
           }
         });
 
+        drawHorizontalRule(layout.footerTop, true);
         ctx.fillStyle = COLORS.footer;
         ctx.fillRect(0, layout.footerTop, PAGE.width, PAGE.height - layout.footerTop);
         drawTextLine(data.bottomTitle, PAGE.margin, layout.footerTop + 90, 52, 800, COLORS.white);
