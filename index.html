@@ -509,8 +509,9 @@
           const breathLines = wrapRuns(breathRuns, 855, 34, 400, `${label} 호흡 안내`, issues);
           const leftHeight = title.length * 59 + (subtitle.length ? 6 + subtitle.length * 38 : 0);
           const instructionHeight = instructionLines.reduce((sum, item) => sum + item.lines.length * 47 + 17, -17);
-          const breathingHeight = Math.max(49, breathLines.length * 47);
-          const contentHeight = Math.max(leftHeight, instructionHeight + 20 + breathingHeight);
+          const breathingHeight = breathLines.length ? Math.max(49, breathLines.length * 47) : 0;
+          const breathingGap = breathLines.length ? 20 : 0;
+          const contentHeight = Math.max(leftHeight, instructionHeight + breathingGap + breathingHeight);
           const maxContentHeight = rowHeight - 36;
           if (contentHeight > maxContentHeight) {
             issues.push(`${label}: 문구가 행 높이(${Math.floor(maxContentHeight)} px)를 초과합니다. 문장을 줄이거나 운동 항목 수를 줄이세요.`);
@@ -591,14 +592,16 @@
             drawRuns(instruction.lines, 600, y + 34, 34, 47, COLORS.body);
             y += instruction.lines.length * 47 + 17;
           }
-          y += 20;
-          const breathTextHeight = item.breathLines.length * 47;
-          const badgeY = y + Math.max(0, (breathTextHeight - 49) / 2);
-          ctx.fillStyle = COLORS.paleBlue;
-          roundedRect(ctx, 600, badgeY, 87, 49, 12);
-          ctx.fill();
-          drawTextLine("호흡", 618, badgeY + 36, 31, 800, COLORS.paleInk);
-          drawRuns(item.breathLines, 710, y + 36, 34, 47, COLORS.blue);
+          if (item.breathLines.length) {
+            y += 20;
+            const breathTextHeight = item.breathLines.length * 47;
+            const badgeY = y + Math.max(0, (breathTextHeight - 49) / 2);
+            ctx.fillStyle = COLORS.paleBlue;
+            roundedRect(ctx, 600, badgeY, 87, 49, 12);
+            ctx.fill();
+            drawTextLine("호흡", 618, badgeY + 36, 31, 800, COLORS.paleInk);
+            drawRuns(item.breathLines, 710, y + 36, 34, 47, COLORS.blue);
+          }
         });
 
         ctx.fillStyle = COLORS.footer;
