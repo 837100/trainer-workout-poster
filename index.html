@@ -554,9 +554,9 @@
         ctx.fillText(text, x, baseline);
       }
 
-      function drawHorizontalRule(y, aboveBoundary = false) {
+      function drawHorizontalRule(y) {
         const thickness = 3;
-        const top = aboveBoundary ? Math.round(y) - thickness : Math.round(y - thickness / 2);
+        const top = Math.round(y - thickness / 2);
         ctx.fillStyle = COLORS.rule;
         ctx.fillRect(PAGE.margin, top, PAGE.width - PAGE.margin * 2, thickness);
       }
@@ -603,7 +603,6 @@
           }
         });
 
-        drawHorizontalRule(layout.footerTop, true);
         ctx.fillStyle = COLORS.footer;
         ctx.fillRect(0, layout.footerTop, PAGE.width, PAGE.height - layout.footerTop);
         drawTextLine(data.bottomTitle, PAGE.margin, layout.footerTop + 90, 52, 800, COLORS.white);
