@@ -144,7 +144,7 @@
     .canvas-wrap {
       display: flex;
       justify-content: center;
-      max-height: calc(100vh - 130px);
+      max-height: calc(100vh - 118px);
       overflow: auto;
       border-radius: 4px;
       background-color: #e6eaf0;
@@ -198,15 +198,25 @@
       </details>
 
       <details open>
-        <summary>하단 체크 카드 (1~6개)</summary>
-        <label for="bottom-title">하단 제목 <span aria-hidden="true">*</span></label>
-        <input id="bottom-title" data-required="하단 제목" autocomplete="off">
-        <div id="checks"></div>
+        <summary>하단 영역</summary>
+        <div class="section-label">주제 1</div>
+        <label for="bottom-topic-title-1">제목 <span aria-hidden="true">*</span></label>
+        <input id="bottom-topic-title-1" autocomplete="off" placeholder="예: 신경 쓸 점">
+        <div id="checks-1"></div>
         <div class="check-controls">
-          <span id="check-count" class="check-count" aria-live="polite"></span>
-          <button id="add-check" class="add" type="button">+ 체크 항목</button>
+          <span id="check-count-1" class="check-count" aria-live="polite"></span>
+          <button id="add-check-1" class="add" type="button">+ 주제 1 체크 항목</button>
         </div>
-        <p class="hint">체크 항목은 1~6개까지 조절할 수 있습니다. 파란 하단 영역 높이는 카드 행 수에 맞춰 바뀌며, 5~6개일 때는 운동 안내 공간이 줄어듭니다.</p>
+        <div class="section-label">주제 2 (선택)</div>
+        <label for="bottom-topic-title-2">제목</label>
+        <input id="bottom-topic-title-2" autocomplete="off" placeholder="예: 다음에 할 운동">
+        <p class="hint">제목을 입력하면 이 주제의 체크 카드를 추가할 수 있습니다.</p>
+        <div id="checks-2"></div>
+        <div class="check-controls">
+          <span id="check-count-2" class="check-count" aria-live="polite"></span>
+          <button id="add-check-2" class="add" type="button">+ 주제 2 체크 항목</button>
+        </div>
+        <p class="hint">체크 카드는 두 주제에 나누어 1~6개까지 추가할 수 있습니다. 파란 하단 영역은 주제와 카드 수에 맞춰 조정됩니다.</p>
       </details>
 
       <p class="hint">굵게 표시할 문구는 <code>**이렇게**</code> 입력하세요. 미리보기는 입력할 때마다 갱신됩니다. 사용법은 폴더의 <code>README.md</code>에서 확인할 수 있습니다.</p>
@@ -268,12 +278,12 @@
       const canvas = document.querySelector("#poster");
       const ctx = canvas.getContext("2d", { alpha: false });
       const rowRoot = document.querySelector("#rows");
-      const checkRoot = document.querySelector("#checks");
       const errorsEl = document.querySelector("#errors");
       const statusEl = document.querySelector("#status");
       const exportButton = document.querySelector("#export");
       const titleInput = document.querySelector("#poster-title");
-      const bottomTitleInput = document.querySelector("#bottom-title");
+      const bottomTopicInputs = [1, 2].map(index => document.querySelector(`#bottom-topic-title-${index}`));
+      const checkRoots = [1, 2].map(index => document.querySelector(`#checks-${index}`));
 
       function addExerciseRow() {
         const node = document.querySelector("#row-template").content.cloneNode(true);
@@ -289,7 +299,7 @@
         render();
       }
 
-      function addCheckCard() {
+      function addCheckCard(groupIndex) {
         const node = document.querySelector("#check-template").content.cloneNode(true);
         const card = node.querySelector(".check-card");
         card.querySelector(".remove-check").addEventListener("click", () => {
@@ -298,19 +308,23 @@
           render();
         });
         card.querySelectorAll("input").forEach(field => field.addEventListener("input", render));
-        checkRoot.append(card);
+        checkRoots[groupIndex].append(card);
       }
 
       function renumberChecks() {
-        const cards = [...checkRoot.querySelectorAll(".check-card")];
+        const cards = checkRoots.flatMap(root => [...root.querySelectorAll(".check-card")]);
         cards.forEach((card, index) => {
           card.querySelector(".check-label").textContent = `체크 ${index + 1}`;
           const removeButton = card.querySelector(".remove-check");
           removeButton.disabled = cards.length <= CHECK_LIMITS.min;
           removeButton.setAttribute("aria-label", `체크 ${index + 1} 삭제`);
         });
-        document.querySelector("#check-count").textContent = `${cards.length}개`;
-        document.querySelector("#add-check").disabled = cards.length >= CHECK_LIMITS.max;
+        checkRoots.forEach((root, index) => {
+          const count = root.querySelectorAll(".check-card").length;
+          document.querySelector(`#check-count-${index + 1}`).textContent = `${count}개`;
+          const addButton = document.querySelector(`#add-check-${index + 1}`);
+          addButton.disabled = cards.length >= CHECK_LIMITS.max || (index === 1 && !bottomTopicInputs[index].value.trim());
+        });
       }
 
       function renumberRows() {
@@ -330,16 +344,18 @@
           instructions: field(card, "instructions").split(/\r?\n/).filter(line => line.trim()),
           breathing: field(card, "breathing")
         }));
-        const checks = [...checkRoot.querySelectorAll(".check-card")].map(card => ({
-          title: field(card, "check-title"),
-          description: field(card, "description"),
-          exercise: field(card, "check-exercise")
-        }));
         return {
           title: titleInput.value,
-          bottomTitle: bottomTitleInput.value,
+          bottomTopics: bottomTopicInputs.map((input, index) => ({
+            title: input.value,
+            checks: [...checkRoots[index].querySelectorAll(".check-card")].map(card => ({
+              title: field(card, "check-title"),
+              description: field(card, "description"),
+              exercise: field(card, "check-exercise")
+            }))
+          })),
           rows,
-          checks
+          checkCount: checkRoots.reduce((sum, root) => sum + root.querySelectorAll(".check-card").length, 0)
         };
       }
 
@@ -459,23 +475,54 @@
 
       function getCheckLayout(count) {
         const compact = count > 4;
-        const rows = Math.ceil(Math.max(1, count) / 2);
         const cardHeight = compact ? 148 : 204;
         const rowGap = compact ? 12 : 20;
-        const stackHeight = rows * cardHeight + (rows - 1) * rowGap;
-        const footerTop = PAGE.height - (129 + stackHeight + 28);
-        return { compact, rows, cardHeight, rowGap, footerTop, cardStart: footerTop + 129 };
+        return { compact, cardHeight, rowGap };
       }
 
       function measureLayout(data, issues) {
         const layouts = [];
-        const checkLayout = getCheckLayout(data.checks.length);
         required(issues, data.title, "큰 제목");
-        required(issues, data.bottomTitle, "하단 제목");
         rejectUnsupportedEmphasis(issues, data.title, "큰 제목");
-        rejectUnsupportedEmphasis(issues, data.bottomTitle, "하단 제목");
+        const checkLayout = getCheckLayout(data.checkCount);
+        const footerTopicLayouts = [];
+        let footerContentHeight = 30;
+        let checkIndex = 0;
+        data.bottomTopics.forEach((topic, index) => {
+          const label = `주제 ${index + 1}`;
+          const active = index === 0 || topic.title.trim() || topic.checks.length > 0;
+          if (!active) return;
+          required(issues, topic.title, `${label} 제목`);
+          if (!topic.checks.length) {
+            issues.push(`${label}: 체크 카드를 하나 이상 추가하세요.`);
+          }
+          rejectUnsupportedEmphasis(issues, topic.title, `${label} 제목`);
+          const titleLines = plainLines(topic.title, PAGE.width - 2 * PAGE.margin, 52, 800, `${label} 제목`, issues);
+          if (titleLines.length > 2) issues.push(`${label} 제목: 두 줄 안에 표시할 수 있도록 더 짧게 입력하세요.`);
+          const titleHeight = Math.max(62, titleLines.length * 62);
+          const rows = Math.ceil(topic.checks.length / 2);
+          const cardStackHeight = rows ? rows * checkLayout.cardHeight + (rows - 1) * checkLayout.rowGap : 0;
+          const cardStartOffset = titleHeight + 24;
+          const checks = topic.checks.map(card => ({ card, index: checkIndex++ }));
+          footerTopicLayouts.push({
+            titleLines,
+            titleHeight,
+            checks,
+            rows,
+            cardStartOffset,
+            cardStackHeight
+          });
+          footerContentHeight += cardStartOffset + cardStackHeight + 24;
+        });
+        const footerTop = PAGE.height - footerContentHeight - 28;
+        let topicTop = footerTop + 30;
+        footerTopicLayouts.forEach(topic => {
+          topic.titleTop = topicTop;
+          topic.cardStart = topicTop + topic.cardStartOffset;
+          topicTop = topic.cardStart + topic.cardStackHeight + 24;
+        });
         if (!data.rows.length) issues.push("운동 항목: 최소 1개가 필요합니다.");
-        if (data.checks.length < CHECK_LIMITS.min || data.checks.length > CHECK_LIMITS.max) {
+        if (data.checkCount < CHECK_LIMITS.min || data.checkCount > CHECK_LIMITS.max) {
           issues.push(`체크 카드: ${CHECK_LIMITS.min}~${CHECK_LIMITS.max}개로 구성해야 합니다.`);
         }
 
@@ -486,7 +533,7 @@
           issues.push("큰 제목: 한 줄 폭을 초과합니다.");
         }
 
-        const rowHeight = data.rows.length ? (checkLayout.footerTop - PAGE.rowsTop) / data.rows.length : 0;
+        const rowHeight = data.rows.length ? (footerTop - PAGE.rowsTop) / data.rows.length : 0;
         data.rows.forEach((row, index) => {
           const label = `운동 ${index + 1}`;
           required(issues, row.name, `${label} 이름`);
@@ -519,14 +566,7 @@
           layouts.push({ row, index, rowHeight, title, subtitle, instructionLines, breathLines, contentHeight });
         });
 
-        const footerTitleLines = plainLines(data.bottomTitle, PAGE.width - 2 * PAGE.margin, 52, 800, "하단 제목", issues);
-        if (footerTitleLines.length > 1) issues.push("하단 제목: 한 줄로 표시할 수 있도록 더 짧게 입력하세요.");
-        setFont(52, 800);
-        if (data.bottomTitle && ctx.measureText(data.bottomTitle).width > PAGE.width - PAGE.margin * 2) {
-          issues.push("하단 제목: 한 줄 폭을 초과합니다.");
-        }
-
-        data.checks.forEach((card, index) => {
+        footerTopicLayouts.forEach(topic => topic.checks.forEach(({ card, index }) => {
           const label = `체크 카드 ${index + 1}`;
           required(issues, card.title, `${label} 제목`);
           required(issues, card.description, `${label} 설명`);
@@ -544,8 +584,8 @@
             const lines = plainLines(value, contentWidth, size, weight, `${label} ${name}`, issues);
             if (lines.length !== 1) issues.push(`${label} ${name}: 한 줄로 표시할 수 있도록 문구를 줄이세요.`);
           }
-        });
-        return { layouts, rowHeight, footerTop: checkLayout.footerTop, checkLayout };
+        }));
+        return { layouts, rowHeight, footerTop, checkLayout, footerTopicLayouts };
       }
 
       function drawTextLine(text, x, baseline, size, weight, color) {
@@ -605,29 +645,35 @@
 
         ctx.fillStyle = COLORS.footer;
         ctx.fillRect(0, layout.footerTop, PAGE.width, PAGE.height - layout.footerTop);
-        drawTextLine(data.bottomTitle, PAGE.margin, layout.footerTop + 90, 52, 800, COLORS.white);
         const cardGap = 20;
         const cardWidth = (PAGE.width - PAGE.margin * 2 - cardGap) / 2;
-        const { compact, cardHeight, rowGap, cardStart } = layout.checkLayout;
-        data.checks.forEach((card, index) => {
-          const col = index % 2;
-          const row = Math.floor(index / 2);
-          const isSingleCardRow = data.checks.length % 2 === 1 && row === layout.checkLayout.rows - 1;
-          const x = isSingleCardRow
-            ? (PAGE.width - cardWidth) / 2
-            : PAGE.margin + col * (cardWidth + cardGap);
-          const y = cardStart + row * (cardHeight + rowGap);
-          ctx.fillStyle = COLORS.white;
-          roundedRect(ctx, x, y, cardWidth, cardHeight, 19);
-          ctx.fill();
-          ctx.strokeStyle = COLORS.blue;
-          ctx.lineWidth = 5;
-          const checkboxTop = compact ? 16 : 27;
-          roundedRect(ctx, x + 27, y + checkboxTop, 50, 50, 11);
-          ctx.stroke();
-          drawTextLine(card.title, x + 104, y + (compact ? 47 : 69), 38, 800, COLORS.ink);
-          drawTextLine(card.description, x + 104, y + (compact ? 86 : 113), 29, 400, COLORS.body);
-          drawTextLine(card.exercise, x + 104, y + (compact ? 124 : 157), 28, 400, COLORS.blue);
+        const { compact, cardHeight, rowGap } = layout.checkLayout;
+        layout.footerTopicLayouts.forEach(topic => {
+          drawRuns(topic.titleLines, PAGE.margin, topic.titleTop + 52, 52, 62, COLORS.white, 800);
+          topic.checks.forEach(({ card }, index) => {
+            const col = index % 2;
+            const row = Math.floor(index / 2);
+            const isSingleCardRow = topic.checks.length > 1 && topic.checks.length % 2 === 1 && row === topic.rows - 1;
+            const x = isSingleCardRow
+              ? (PAGE.width - cardWidth) / 2
+              : PAGE.margin + col * (cardWidth + cardGap);
+            const y = topic.cardStart + row * (cardHeight + rowGap);
+            ctx.fillStyle = COLORS.white;
+            roundedRect(ctx, x, y, cardWidth, cardHeight, 19);
+            ctx.fill();
+            ctx.save();
+            roundedRect(ctx, x, y, cardWidth, cardHeight, 19);
+            ctx.clip();
+            ctx.strokeStyle = COLORS.blue;
+            ctx.lineWidth = 5;
+            const checkboxTop = compact ? 16 : 27;
+            roundedRect(ctx, x + 27, y + checkboxTop, 50, 50, 11);
+            ctx.stroke();
+            drawTextLine(card.title, x + 104, y + (compact ? 47 : 69), 38, 800, COLORS.ink);
+            drawTextLine(card.description, x + 104, y + (compact ? 86 : 113), 29, 400, COLORS.body);
+            drawTextLine(card.exercise, x + 104, y + (compact ? 124 : 157), 28, 400, COLORS.blue);
+            ctx.restore();
+          });
         });
       }
 
@@ -663,14 +709,22 @@
       }
 
       document.querySelector("#add-row").addEventListener("click", addExerciseRow);
-      document.querySelector("#add-check").addEventListener("click", () => {
-        if (checkRoot.querySelectorAll(".check-card").length >= CHECK_LIMITS.max) return;
-        addCheckCard();
-        renumberChecks();
-        render();
+      checkRoots.forEach((root, index) => {
+        document.querySelector(`#add-check-${index + 1}`).addEventListener("click", () => {
+          const count = checkRoots.reduce((sum, checkRoot) => sum + checkRoot.querySelectorAll(".check-card").length, 0);
+          if (count >= CHECK_LIMITS.max || (index === 1 && !bottomTopicInputs[index].value.trim())) return;
+          addCheckCard(index);
+          renumberChecks();
+          render();
+        });
       });
       titleInput.addEventListener("input", render);
-      bottomTitleInput.addEventListener("input", render);
+      bottomTopicInputs.forEach(topic => {
+        topic.addEventListener("input", () => {
+          renumberChecks();
+          render();
+        });
+      });
       exportButton.addEventListener("click", () => {
         render();
         if (exportButton.disabled) return;
@@ -689,7 +743,7 @@
         }, "image/png");
       });
 
-      for (let index = 0; index < 4; index += 1) addCheckCard();
+      for (let index = 0; index < 4; index += 1) addCheckCard(0);
       renumberChecks();
       addExerciseRow();
     })();
